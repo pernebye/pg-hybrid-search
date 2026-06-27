@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pg-hybrid-search"
+version = "0.1.0"
+description = "Hybrid retrieval on plain Postgres: tsvector full-text + pgvector cosine, fused with RRF. Multi-tenant, mixed-language friendly."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Bekarys Pernebayev", email = "pernebye2@gmail.com" }]
+requires-python = ">=3.11"
+dependencies = [
+    "asyncpg>=0.29",
+]
+keywords = ["postgres", "pgvector", "hybrid-search", "rag", "rrf", "full-text-search", "retrieval"]
+
+[project.urls]
+Repository = "https://github.com/pernebye/pg-hybrid-search"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pg_hybrid_search"]
