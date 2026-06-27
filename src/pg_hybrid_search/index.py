@@ -8,6 +8,7 @@ import json
 import re
 from typing import Awaitable, Callable
 
+from .fusion import rrf
 from .text import build_tsquery
 
 _FTS = "to_tsvector('simple', coalesce(heading,'') || ' ' || content)"
@@ -125,3 +126,26 @@ class HybridIndex:
                 tenant, vec, top_k,
             )
         return [_hit(r) for r in rows]
+
+    async def search(self, query: str, tenant: str = "", top_k: int = 8,
+                     candidate_k: int = 24, max_distance: float = 0.9) -> list[dict]:
+        """Hybrid: text and vector candidates fused with RRF.
+
+        max_distance is cosine distance (0 identical, ~1 unrelated,
+        2 opposite); 0.9 cuts the clearly unrelated tail while keeping
+        loose matches. Without an embed callback this is text-only.
+        """
+        if not query.strip():
+            return []
+        text_hits = await self.search_text(query, tenant, candidate_k)
+        vector_hits: list[dict] = []
+        if self.embed is not None:
+            q_emb = await self.embed(query)
+            vector_hits = [
+                h for h in await self.search_vector(q_emb, tenant, candidate_k)
+                if h["distance"] <= max_distance
+            ]
+        rankings = [r for r in (text_hits, vector_hits) if r]
+        if not rankings:
+            return []
+        return rrf(*rankings)[:top_k]
