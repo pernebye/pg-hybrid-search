@@ -149,3 +149,26 @@ class HybridIndex:
         if not rankings:
             return []
         return rrf(*rankings)[:top_k]
+
+    async def recent(self, tenant: str = "", byte_budget: int = 30_000,
+                     limit: int = 100) -> list[dict]:
+        """Fallback for empty search results (empty index, one-word
+        stopword query): newest chunks first, stop before the budget
+        overflows so the caller can inject the lot into a prompt."""
+        async with self.pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"""SELECT id, doc_id, heading, content, meta
+                    FROM {self.table} WHERE tenant = $1
+                    ORDER BY updated_at DESC, id DESC LIMIT $2""",
+                tenant, limit,
+            )
+        picked: list[dict] = []
+        total = 0
+        for r in rows:
+            hit = _hit(r)
+            size = len(hit["content"].encode("utf-8"))
+            if total + size > byte_budget:
+                break
+            picked.append(hit)
+            total += size
+        return picked
